@@ -215,6 +215,28 @@ Future<void> createMainAndFts5(CommonDatabase db) async {
 
 只有在不想付出结巴词典那 2 MB 体积时才需要 `simple_query`（配合 `jieba: false`）。
 
+#### 拼音查询的边界
+
+一个**连续的拉丁串**只会按两种方式展开：整串当首字母缩写，或整串切分成完整音节。**两者不能在同一串里混用**：
+
+```
+xihu           → ( x+i+h+u* OR xi+hu* OR xihu* )        ✅ 命中「西湖边散步」
+xhbsb          → ( x+h+b+s+b* OR xhbsb* )               ✅ 五个首字母
+xihubiansanbu  → ( ... OR xi+hu+bian+san+bu* OR ... )   ✅ 完整音节切分
+xhbsanbu       → ( x+h+b+s+a+n+b+u* OR xhbsanbu* )      ❌ 混用，搜不到
+```
+
+最后一例失败的原因是：首字母那条路径把 `xhbsanbu` 的 8 个字母当成 8 个汉字的首字母，而「西湖边散步」只有 5 个字；同时这个串又没有合法的完整音节切分。
+
+**用空格分开即可**，每段独立展开后按 AND 组合：
+
+```
+xh sanbu   → ( x+h* OR xh* ) AND ( s+a+n+b+u* OR san+bu* OR sanbu* )   ✅
+西湖 sanbu  → "西" AND "湖" AND ( s+a+n+b+u* OR san+bu* OR sanbu* )      ✅
+```
+
+汉字和拼音混着搜也是同理，空格分段就行。
+
 #### 高亮
 
 FTS5 内置的 `highlight()` / `snippet()` 可以直接用：分词器报给 `xToken` 的是**输入文本的字节偏移**，拼音等同位 token 打了 `FTS5_TOKEN_COLOCATED`，所以在 external content 表上取到的是原文片段，拼音查询也能正确标中对应的汉字。`simple_highlight()` 是 Simple 自带的版本，行为类似。

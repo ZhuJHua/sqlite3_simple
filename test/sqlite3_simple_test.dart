@@ -176,6 +176,35 @@ void main() {
     });
   });
 
+  group('pinyin query boundaries', () {
+    // 一个连续拉丁串只会整串当首字母、或整串切音节，两者不能混用。
+    // README 的「拼音查询的边界」一节记录了这个行为和绕法。
+    setUp(() => insert(['西湖边散步']));
+
+    int hits(String query) =>
+        db.select(
+              'SELECT count(*) AS n FROM fts WHERE fts MATCH simple_query(?)',
+              [query],
+            ).single['n']
+            as int;
+
+    test('all-initials and all-syllable forms both match', () {
+      expect(hits('xihu'), 1, reason: '全拼');
+      expect(hits('xhbsb'), 1, reason: '五个首字母');
+      expect(hits('xihubiansanbu'), 1, reason: '完整音节切分');
+    });
+
+    test('mixing the two forms inside one latin run does not match', () {
+      expect(hits('xhbsanbu'), 0);
+    });
+
+    test('splitting the forms with a space does match', () {
+      expect(hits('xh sanbu'), 1);
+      expect(hits('xihu sb'), 1);
+      expect(hits('西湖 sanbu'), 1);
+    });
+  });
+
   group('tokenizer options', () {
     test("tokenize='simple 0' disables pinyin matching", () {
       final plain = sqlite3.openInMemory();
