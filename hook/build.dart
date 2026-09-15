@@ -52,6 +52,9 @@ void main(List<String> args) async {
         pinyinResource.path,
         jiebaArchive.path,
       ],
+      forcedIncludes: [
+        packageRoot.resolve('src/compat/missing_includes.h').toFilePath(),
+      ],
       includes: [
         packageRoot.resolve('src/simple/').toFilePath(),
         packageRoot.resolve('src/sqlite/').toFilePath(),

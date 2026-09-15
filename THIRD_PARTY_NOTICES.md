@@ -11,7 +11,7 @@
 - 来源：https://github.com/wangfenjin/simple（commit `45db071ba8043ffe8a2e5dfe41f9d68fb477576c`）
 - 位置：`src/simple/`
 - 许可：MIT / GPL-3.0-or-later 双许可，**本包按 MIT 使用**。完整文本见 `src/simple/LICENSE`。
-- 改动：无。源文件按原样编译。
+- 改动：无。源文件按原样编译。`simple_tokenizer.cc` 用到 `std::back_inserter` 却没有 include `<iterator>`（MSVC 在关闭 jieba 时会因此编译失败），这一点通过 `src/compat/missing_includes.h` 强制包含来补，而不是修改 vendored 源码。
 
 ## cppjieba
 
