@@ -1,0 +1,87 @@
+import 'dart:io';
+
+import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
+import 'package:native_toolchain_c/native_toolchain_c.dart';
+import 'package:sqlite3_simple/src/hook/embedded_sources.dart';
+
+/// Source files of the vendored `simple` extension, relative to `src/simple/`.
+const _simpleSources = [
+  'pinyin.cc',
+  'simple_highlight.cc',
+  'simple_tokenizer.cc',
+  'entry.cc',
+];
+
+void main(List<String> args) async {
+  await build(args, (input, output) async {
+    // Reading input.config.code throws when buildCodeAssets is false.
+    if (!input.config.buildCodeAssets) return;
+
+    // cppjieba's dictionary adds ~2 MB to the library. Consumers that only
+    // need the `simple` tokenizer and pinyin search can drop it with:
+    //   hooks:
+    //     user_defines:
+    //       sqlite3_simple:
+    //         jieba: false
+    final withJieba = input.userDefines['jieba'] as bool? ?? true;
+
+    final packageRoot = input.packageRoot;
+    final outputDir = Directory.fromUri(input.outputDirectory);
+
+    final pinyinResource = await writePinyinResource(
+      pinyinTable: File.fromUri(packageRoot.resolve('src/data/zdic.txt')),
+      outputDir: outputDir,
+    );
+    final jiebaArchive = await writeJiebaArchive(
+      dictDir: Directory.fromUri(packageRoot.resolve('src/data/jieba/')),
+      outputDir: outputDir,
+      names: withJieba ? jiebaDictFiles : const [],
+    );
+
+    await CLibrary(
+      name: 'sqlite3_simple',
+      packageName: input.packageName,
+      assetName: 'src/bindings.dart',
+      language: Language.cpp,
+      std: 'c++14',
+      sources: [
+        for (final source in _simpleSources)
+          packageRoot.resolve('src/simple/$source').toFilePath(),
+        packageRoot.resolve('src/export_shim.cc').toFilePath(),
+        pinyinResource.path,
+        jiebaArchive.path,
+      ],
+      includes: [
+        packageRoot.resolve('src/simple/').toFilePath(),
+        packageRoot.resolve('src/sqlite/').toFilePath(),
+        packageRoot.resolve('src/cmrc/').toFilePath(),
+        packageRoot.resolve('src/cppjieba/include/').toFilePath(),
+        packageRoot.resolve('src/cppjieba/deps/').toFilePath(),
+      ],
+      defines: {if (withJieba) 'USE_JIEBA': '1'},
+      flags: [
+        // The vendored sources are compiled as-is; upstream's CMake silences
+        // warnings the same way (add_definitions(-w)). Without this every
+        // build prints pages of deprecation notices from limonp.
+        if (input.config.code.targetOS == OS.windows) '/w' else '-w',
+        if (input.config.code.targetOS case OS.iOS || OS.macOS) ...[
+          // clang would otherwise bake in the temporary directory that
+          // native_toolchain_c compiles in, which hurts reproducibility.
+          '-install_name',
+          '@rpath/libsqlite3_simple.dylib',
+        ],
+      ],
+    ).build(input: input, output: output);
+
+    // native_toolchain_c only tracks the files it is handed, so without this
+    // the hook would happily reuse a stale library after a header or the
+    // embedded data changes.
+    output.dependencies.addAll([
+      for (final entry in Directory.fromUri(
+        packageRoot.resolve('src/'),
+      ).listSync(recursive: true).whereType<File>())
+        entry.uri,
+    ]);
+  });
+}
