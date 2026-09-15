@@ -1,6 +1,7 @@
 import 'package:sqlite3/sqlite3.dart';
 
 import 'bindings.dart';
+import 'jieba_dict.dart';
 
 /// Registers the `simple` FTS5 tokenizer and its SQL functions.
 extension Sqlite3SimpleEx on Sqlite3 {
@@ -13,8 +14,15 @@ extension Sqlite3SimpleEx on Sqlite3 {
   /// state, so it must run *before* the first connection you intend to use it
   /// with — including connections opened on other isolates, which see the same
   /// registration. Calling it more than once is harmless.
-  void loadSimpleExtension() {
+  ///
+  /// Pass [jiebaDictDir] to also install the embedded cppjieba dictionary,
+  /// which `jieba_query()` needs; see [installJiebaDict] for what that costs
+  /// and why the directory should be a persistent one. Without it, the first
+  /// `jieba_query()` aborts the process — cppjieba reacts to a missing
+  /// dictionary with a hard check, not an error code.
+  void loadSimpleExtension({String? jiebaDictDir}) {
     ensureExtensionLoaded(SqliteExtension(simpleInitAddress()));
+    if (jiebaDictDir != null) installJiebaDict(dir: jiebaDictDir);
   }
 }
 
@@ -22,8 +30,13 @@ var _loaded = false;
 
 /// [Sqlite3SimpleEx.loadSimpleExtension] on the default [sqlite3] instance,
 /// executed at most once.
-void loadSimpleExtension() {
-  if (_loaded) return;
-  sqlite3.loadSimpleExtension();
-  _loaded = true;
+///
+/// [jiebaDictDir] is honoured on every call, so a later call can install the
+/// dictionary even though the extension was already registered.
+void loadSimpleExtension({String? jiebaDictDir}) {
+  if (!_loaded) {
+    sqlite3.loadSimpleExtension();
+    _loaded = true;
+  }
+  if (jiebaDictDir != null) installJiebaDict(dir: jiebaDictDir);
 }

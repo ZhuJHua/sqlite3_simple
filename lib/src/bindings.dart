@@ -24,6 +24,13 @@ external Pointer<Uint8> _jiebaBlob();
 @Native<UnsignedLong Function()>(symbol: 'sqlite3_simple_jieba_blob_size')
 external int _jiebaBlobSize();
 
+/// Points the tokenizer at a directory of cppjieba dictionaries. Returns 0 if
+/// the path is empty or this build has no jieba support.
+@Native<Int Function(Pointer<Char>)>(
+  symbol: 'sqlite3_simple_set_jieba_dict_path',
+)
+external int setJiebaDictPath(Pointer<Char> path);
+
 /// Copies the zlib-compressed cppjieba dictionary archive built into the
 /// library. Empty when the package was built with `jieba: false`.
 ///

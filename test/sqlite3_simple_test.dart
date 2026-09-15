@@ -19,7 +19,7 @@ void main() {
       );
   });
 
-  tearDown(() => db.dispose());
+  tearDown(() => db.close());
 
   void insert(List<String> bodies) {
     for (final body in bodies) {
@@ -76,12 +76,11 @@ void main() {
   });
 
   group('jieba', () {
-    test('saveJiebaDict unpacks the embedded dictionary', () async {
+    test('installJiebaDict unpacks the embedded dictionary', () {
       final dir = Directory.systemTemp.createTempSync('jieba_dict_test');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      final statement = await saveJiebaDict(dir: dir.path);
-      expect(statement, "SELECT jieba_dict('${dir.path}');");
+      expect(installJiebaDict(dir: dir.path), dir.path);
 
       for (final type in JiebaDictType.values) {
         final file = File('${dir.path}/${type.filename}');
@@ -94,8 +93,20 @@ void main() {
       );
     });
 
-    test('jieba_query segments Chinese text', () async {
-      db.execute(await saveJiebaDict());
+    test('jieba_query works without running jieba_dict() on the connection', () {
+      // installJiebaDict writes the path into a process-wide native global, so
+      // a connection opened afterwards — on this or any other isolate — picks
+      // it up with no per-connection statement.
+      installJiebaDict();
+      final fresh = sqlite3.openInMemory();
+      addTearDown(fresh.close);
+
+      final tokens = fresh.select("SELECT jieba_query('我来到北京清华大学') AS q");
+      expect(tokens.single['q'] as String, contains('清华大学'));
+    });
+
+    test('jieba_query segments Chinese text', () {
+      installJiebaDict();
       insert(['我来到北京清华大学']);
 
       final hits = db
@@ -107,16 +118,62 @@ void main() {
       expect(hits, ['我来到北京清华大学']);
     });
 
-    test('saveJiebaDict is a no-op once the stamp is present', () async {
+    test('installJiebaDict is a no-op once the stamp is present', () {
       final dir = Directory.systemTemp.createTempSync('jieba_dict_stamp');
       addTearDown(() => dir.deleteSync(recursive: true));
 
-      await saveJiebaDict(dir: dir.path);
+      installJiebaDict(dir: dir.path);
       final dict = File('${dir.path}/jieba.dict.utf8');
       final before = dict.statSync().modified;
 
-      await saveJiebaDict(dir: dir.path);
+      installJiebaDict(dir: dir.path);
       expect(dict.statSync().modified, before);
+    });
+
+    test('jieba_dict() SQL still works for a custom dictionary directory', () {
+      final dir = Directory.systemTemp.createTempSync('jieba_dict_sql');
+      addTearDown(() => dir.deleteSync(recursive: true));
+
+      installJiebaDict(dir: dir.path);
+      expect(() => db.execute(jiebaDictStatement(dir.path)), returnsNormally);
+    });
+  });
+
+  group('tokenizer options', () {
+    test("tokenize='simple 0' disables pinyin matching", () {
+      final plain = sqlite3.openInMemory();
+      addTearDown(plain.close);
+      plain
+        ..execute(
+          "CREATE VIRTUAL TABLE t USING fts5(body, tokenize='simple 0')",
+        )
+        ..execute("INSERT INTO t(body) VALUES ('中文分词')");
+
+      expect(
+        plain.select('SELECT body FROM t WHERE t MATCH simple_query(?)', [
+          'zhongwen',
+        ]),
+        isEmpty,
+      );
+      expect(
+        plain.select('SELECT body FROM t WHERE t MATCH simple_query(?)', [
+          '中文',
+        ]),
+        hasLength(1),
+      );
+    });
+
+    test('built-in highlight() marks the original text', () {
+      // The tokenizer reports byte offsets into the input, so FTS5's own
+      // highlight() works on external content without simple_highlight().
+      insert(['今天天气不错']);
+      final marked = db.select(
+        'SELECT highlight(fts, 0, ?, ?) AS h FROM fts '
+        'WHERE fts MATCH simple_query(?)',
+        ['[', ']', '天气'],
+      );
+      expect(marked.single['h'] as String, startsWith('今'));
+      expect(marked.single['h'] as String, contains('天气'));
     });
   });
 }

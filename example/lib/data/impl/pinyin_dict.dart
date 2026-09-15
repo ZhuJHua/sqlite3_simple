@@ -11,7 +11,10 @@ mixin PinyinDictSaver<TDb> on IDbManager<TDb> {
   @override
   Future<Map<PinyinDictKind, String>> savePinyinDict() async {
     final docDir = await getApplicationDocumentsDirectory();
-    final pinyinDictDir = join(docDir.path, "sqlite3_simple_example/pinyin_dict");
+    final pinyinDictDir = join(
+      docDir.path,
+      "sqlite3_simple_example/pinyin_dict",
+    );
     await Directory(pinyinDictDir).create(recursive: true);
     final entries = await Future.wait(
       PinyinDictKind.values.map((k) async {

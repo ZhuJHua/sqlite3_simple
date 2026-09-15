@@ -19,9 +19,7 @@ final searchOptionsMoreOpenProvider = mutable(true);
 final tokenizerProvider = mutable<Tokenizer>(Tokenizer.jieba);
 const tokenizer2uiString = {Tokenizer.jieba: "结巴", Tokenizer.simple: "Simple"};
 
-/// [DbManager] 具体实现。
-///  - 非 Web 平台： `data\impl\kind.dart`；
-///  - Web 平台：`data\impl_web\kind.dart`。
+/// [DbManager] 具体实现，见 `data/impl/kind.dart`。
 final dbManagerKindProvider = mutable(dbManagerKind2uiString.keys.first);
 final dbManagerKind2uiString = {
   for (final t in DbManagerKind.values) t: t.name,
@@ -39,7 +37,9 @@ class _DbBootstrapResult {
   final Map<PinyinDictKind, String> pinyinDictKind2path;
   _DbBootstrapResult(this.dbManager, this.pinyinDictKind2path);
 }
+
 final _dbBootstrapProvider = AsyncNotifierProvider(_DbBootstrapNotifier.new);
+
 class _DbBootstrapNotifier extends AsyncNotifier<_DbBootstrapResult> {
   @override
   Future<_DbBootstrapResult> build() async {
@@ -49,7 +49,9 @@ class _DbBootstrapNotifier extends AsyncNotifier<_DbBootstrapResult> {
     await dbManager.init();
 
     final pinyinDictKind2path = await dbManager.savePinyinDict();
-    await dbManager.dao.updatePinyinDict(pinyinDictKind2path[ref.read(pinyinDictKindProvider)]!);
+    await dbManager.dao.updatePinyinDict(
+      pinyinDictKind2path[ref.read(pinyinDictKindProvider)]!,
+    );
 
     await dbManager.dao.insertRandomData(30);
 
@@ -59,10 +61,12 @@ class _DbBootstrapNotifier extends AsyncNotifier<_DbBootstrapResult> {
 
 /// [DbManager] 数据库管理类
 final dbManagerProvider = AsyncNotifierProvider(DbManagerNotifier.new);
+
 class DbManagerNotifier extends AsyncNotifier<DbManager> {
   @override
   Future<DbManager> build() async {
-    final _DbBootstrapResult(:dbManager, :pinyinDictKind2path) = await ref.watch(_dbBootstrapProvider.future);
+    final _DbBootstrapResult(:dbManager, :pinyinDictKind2path) = await ref
+        .watch(_dbBootstrapProvider.future);
     final dao = dbManager.dao;
 
     /// 切换拼音文件

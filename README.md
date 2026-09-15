@@ -1,16 +1,14 @@
 # sqlite3_simple
 
-[![Pub Package](https://img.shields.io/pub/v/sqlite3_simple?style=for-the-badge&logo=flutter)](https://pub.dev/packages/sqlite3_simple) [![simple-native](https://img.shields.io/github/actions/workflow/status/SageMik/sqlite3_simple/simple.yml?branch=simple-native&label=simple-native&style=for-the-badge&logo=github&logoColor=white)](https://github.com/SageMik/sqlite3_simple/tree/simple-native)
+[![Pub Package](https://img.shields.io/pub/v/sqlite3_simple?style=for-the-badge&logo=dart)](https://pub.dev/packages/sqlite3_simple) [![CI](https://img.shields.io/github/actions/workflow/status/SageMik/sqlite3_simple/ci.yml?branch=main&label=CI&style=for-the-badge&logo=github&logoColor=white)](https://github.com/SageMik/sqlite3_simple/actions/workflows/ci.yml)
 
-![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white) ![iOS](https://img.shields.io/badge/iOS-black?style=for-the-badge&logo=ios&logoColor=white) ![MacOS](https://img.shields.io/badge/MAC%20OS-black?style=for-the-badge&logo=apple&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078d7?style=for-the-badge&logo=gitforwindows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black) ![Web](https://img.shields.io/badge/Web-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)
+![Android](https://img.shields.io/badge/Android-3DDC84?style=for-the-badge&logo=android&logoColor=white) ![iOS](https://img.shields.io/badge/iOS-black?style=for-the-badge&logo=ios&logoColor=white) ![MacOS](https://img.shields.io/badge/MAC%20OS-black?style=for-the-badge&logo=apple&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078d7?style=for-the-badge&logo=gitforwindows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?style=for-the-badge&logo=linux&logoColor=black)
 
-基于 [Simple](https://github.com/wangfenjin/simple) (支持中文和拼音的 SQLite FTS5 全文搜索扩展) 和 [sqlite3.dart](https://github.com/simolus3/sqlite3.dart) 的 Flutter 库，用于 SQLite 中文和拼音全文搜索。
+基于 [Simple](https://github.com/wangfenjin/simple) (支持中文和拼音的 SQLite FTS5 全文搜索扩展) 和 [sqlite3.dart](https://github.com/simolus3/sqlite3.dart) 的 **纯 Dart** 库，用于 SQLite 中文和拼音全文搜索。
 
-> [!NOTE]
+> [!IMPORTANT]
 >
-> 本库现已支持 Web 平台，在线演示：[Simple 分词器 示例](https://sagemik.github.io/sqlite3_simple) 。
-> 
-> Web 平台使用步骤与其他平台存在差异，请参阅 [`doc/web.md`](doc/web.md)。
+> `3.0.0` 起原生库改由 [Dart Hooks](https://dart.dev/tools/hooks) 从随包源码编译，不再需要任何平台配置，本库也不再依赖 Flutter。同时移除了 Web 支持，Web 用户请停留在 `2.x`。详见 [CHANGELOG](CHANGELOG.md)。
 
 > [!TIP]
 >
@@ -23,7 +21,6 @@
 | **Windows**                                                                                                 | ![Windows](doc/img/windows.webp) |
 | **MacOS**                                                                                                   | ![MacOS](doc/img/macos.webp)     |
 | **Linux**                                                                                                   | ![Linux](doc/img/linux.webp)     |
-| **Web**                                                                                                     | ![Web](doc/img/web.webp)         |
 
 ## 目录
 
@@ -49,7 +46,7 @@ Dart 提供 FFI 以调用 SQLite、Simple 等 C/C++ 库；
 
 > [!TIP]
 >
-> 本库通过 Github Actions 维护 Simple 原生库以提供不同平台的实现，具体请参阅 [`simple-native` 分支](https://github.com/SageMik/sqlite3_simple/tree/simple-native) 。
+> Simple 的 C++ 源码、cppjieba 头文件和拼音表都随包分发，由 [`hook/build.dart`](hook/build.dart) 在构建时调用本机 C++ 工具链编译成 [code asset](https://dart.dev/tools/hooks#assets)。构建机需要有对应平台的工具链（Android NDK / Xcode / MSVC / gcc），但**不需要 CMake**。
 >
 > 本库通过 [`sqlite3`](https://github.com/simolus3/sqlite3.dart/tree/main/sqlite3) 管理数据库，因此理论上任何依赖于 `sqlite3` 的 Flutter 库，均可通过本库实现中文和拼音全文搜索，例如 [`drift`](https://github.com/simolus3/drift)、[`sqflite_common_ffi`](https://github.com/tekartik/sqflite/tree/master/sqflite_common_ffi)，可在 [`example/lib/data/impl`](example/lib/data/impl) 查看具体示例。
 
@@ -60,7 +57,7 @@ Dart 提供 FFI 以调用 SQLite、Simple 等 C/C++ 库；
 执行如下命令行：
 
 ```shell
-flutter pub add sqlite3
+dart pub add sqlite3    # Flutter 项目用 flutter pub add
 ```
 
  `sqlite3` 包含了 SQLite 原生库的 Dart FFI 绑定，以及通过 [Dart Hooks](https://dart.dev/tools/hooks) 管理原生库的流程。如需自定义 SQLite 原生库，可参考[其文档说明](https://github.com/simolus3/sqlite3.dart/blob/main/sqlite3/doc/hook.md)进行配置。
@@ -68,7 +65,7 @@ flutter pub add sqlite3
 ### 2. 添加本库并导入依赖
 
 ```shell
-flutter pub add sqlite3_simple
+dart pub add sqlite3_simple    # Flutter 项目用 flutter pub add
 ```
 
 ```dart
@@ -82,7 +79,17 @@ import 'package:sqlite3_simple/sqlite3_simple.dart';
 sqlite3.loadSimpleExtension();
 ```
 
-如需启用 结巴分词 (Jieba) ，请调用 `sqlite3.saveJiebaDict()` 将字典保存到可访问的路径，例如：
+如需启用 结巴分词 (Jieba) ，还要安装结巴词典。词典以 zlib 压缩内嵌在原生库中，`installJiebaDict()` 负责把它解压到磁盘 —— cppjieba 只能从文件路径读取词典，没有从内存加载的接口。
+
+最省事的写法是在加载扩展时一起做：
+
+```dart
+sqlite3.loadSimpleExtension(jiebaDictDir: someDir);
+```
+
+不传 `jiebaDictDir` 就只注册扩展，`simple_query()` 和拼音检索可用，但调用 `jieba_query()` 会因为找不到词典而**直接中止进程**（cppjieba 用的是硬断言而非错误码）。
+
+`jiebaDictDir` 建议给一个持久目录；不给的话 `installJiebaDict()` 默认写系统临时目录，可能被系统回收：
 
 ```dart
 import 'package:path_provider/path_provider.dart';
@@ -91,10 +98,23 @@ import 'package:path/path.dart';
 final docDir = await getApplicationDocumentsDirectory();
 final jiebaDictPath = join(docDir.path, "cpp_jieba");
 
-final jiebaDictSql = await sqlite3.saveJiebaDict(jiebaDictPath);
+sqlite3.loadSimpleExtension(jiebaDictDir: jiebaDictPath);
 ```
 
-返回值 `jiebaDictSql` 是 `"SELECT jieba_dict('$jiebaDictPath')"` 。
+词典路径写进的是**进程级的原生全局变量**，由此构造的分词器是函数内静态对象。所以**一次调用覆盖整个进程的所有连接、连接池和 isolate**，不需要在每条连接上执行 `SELECT jieba_dict(...)`。目录里留有内容戳，重复调用会跳过解压（冷启动约 40 ms，命中戳约 0 ms）。
+
+`installJiebaDict()` 是同步的，可以在同步构造函数里调用。需要用自定义词典目录时，`SELECT jieba_dict('路径')` 仍然可用，`jiebaDictStatement(dir)` 会帮你拼好这条语句。
+
+> [!TIP]
+>
+> 只需要 `simple` 分词器和拼音检索、用不上结巴的项目，可以在自己的 `pubspec.yaml` 里关掉词典，原生库体积从约 2.8 MB 降到约 0.7 MB：
+>
+> ```yaml
+> hooks:
+>   user_defines:
+>     sqlite3_simple:
+>       jieba: false
+> ```
 
 ### 4. 打开数据库
 
@@ -104,13 +124,7 @@ final jiebaDictSql = await sqlite3.saveJiebaDict(jiebaDictPath);
 final db = sqlite3.open('$filename');
 ```
 
-如需启用结巴分词，请让数据库执行上一步的 `jiebaDictSql` 语句，以修改 Simple 扩展读取结巴分词字典的路径：
-
-```dart
-db.execute(jiebaDictSql);
-```
-
-推荐在正式查询前执行一次查询，提前加载，例如：
+结巴分词器是在**首次** `jieba_query()` 时才构造的（约 115 ms），之后的调用和后开的连接都复用同一个实例。推荐在正式查询前预热一次，把这段开销挪出热路径：
 
 ```dart
 db.select("SELECT jieba_query('Jieba分词初始化（提前加载避免后续等待）')");
@@ -210,8 +224,8 @@ Future<List<MainTableRow>> search(String value, Tokenizer tokenizer) async {
 
 [extended_text](https://github.com/fluttercandies/extended_text)：Flutter Text 的扩展组件，支持特殊文本效果。
 
-[wasd](https://github.com/medz/wasd)：面向 Dart 和 Flutter 生态系统的纯 Dart WebAssembly 运行时。
+[cppjieba](https://github.com/yanyiwu/cppjieba)：C++ 版结巴中文分词。
+
+[pinyin-data](https://github.com/mozillazg/pinyin-data)：汉字拼音数据，本库使用其 `zdic.txt`。
 
 [Riverpod](https://github.com/rrousselGit/riverpod)：响应式缓存与数据绑定框架，用于应用的状态管理。
-
-[Squadron](https://github.com/d-markey/squadron)：Dart 多线程管理框架。

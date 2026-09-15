@@ -14,4 +14,4 @@ enum PinyinDictKind {
     : assetPath = assetName == null ? null : "$_dir/$assetName";
 
   bool get isBundled => this == bundled;
- }
+}

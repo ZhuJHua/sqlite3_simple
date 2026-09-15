@@ -10,6 +10,13 @@
 
 #include "sqlite3ext.h"
 
+#ifdef USE_JIEBA
+#include <string>
+namespace simple_tokenizer {
+extern std::string jieba_dict_path;
+}
+#endif
+
 #if defined(_WIN32)
 #define SQLITE3_SIMPLE_EXPORT __declspec(dllexport)
 #else
@@ -46,6 +53,37 @@ SQLITE3_SIMPLE_EXPORT const unsigned char *sqlite3_simple_jieba_blob(void) {
 
 SQLITE3_SIMPLE_EXPORT unsigned long sqlite3_simple_jieba_blob_size(void) {
   return sqlite3_simple_jieba_archive_size;
+}
+
+/// Points the tokenizer at a directory of cppjieba dictionaries, the same way
+/// the `jieba_dict()` SQL function does — including appending the platform
+/// path separator when it is missing.
+///
+/// This exists so callers do not have to run a statement on every connection:
+/// `jieba_dict_path` is one process-wide global, and the `cppjieba::Jieba`
+/// instance built from it is a function-local static, so a single call covers
+/// every connection and every isolate in the process. It must happen before
+/// the first `jieba_query()`, which is what constructs the segmenter.
+///
+/// Returns 1 on success, 0 when [path] is null or empty.
+SQLITE3_SIMPLE_EXPORT int sqlite3_simple_set_jieba_dict_path(const char *path) {
+#ifdef USE_JIEBA
+  if (path == 0 || path[0] == '\0') return 0;
+
+  std::string dir(path);
+#if defined(_WIN32)
+  const char sep = '\\';
+#else
+  const char sep = '/';
+#endif
+  if (dir[dir.size() - 1] != sep) dir += sep;
+
+  simple_tokenizer::jieba_dict_path = dir;
+  return 1;
+#else
+  (void)path;
+  return 0;
+#endif
 }
 
 }  // extern "C"

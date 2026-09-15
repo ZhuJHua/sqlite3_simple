@@ -4,7 +4,6 @@ import 'main_table_dao.dart';
 import 'pinyin_dict_kind.dart';
 
 abstract class IDbManager<TDb> {
-
   /// 初始化数据库
   Future<void> init();
 
@@ -19,6 +18,7 @@ abstract class IDbManager<TDb> {
   Future<void> close();
 }
 
-abstract class DbManager<TDao extends MainTableDao, TDb> implements IDbManager<TDb> {
+abstract class DbManager<TDao extends MainTableDao, TDb>
+    implements IDbManager<TDb> {
   abstract final TDao dao;
 }

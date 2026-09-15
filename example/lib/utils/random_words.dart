@@ -1,9 +1,6 @@
 import 'dart:math';
 
-String randomWords({
-  int minLength = 0,
-  required int maxLength,
-}) {
+String randomWords({int minLength = 0, required int maxLength}) {
   String result = '';
   final r = Random();
   final length = r.nextInt(maxLength - minLength) + minLength;

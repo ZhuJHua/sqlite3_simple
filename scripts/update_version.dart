@@ -1,7 +1,14 @@
+// 同步包版本号到 pubspec.yaml 和 README 的示例 APK 链接。
+//
+// 用法：在 scripts/ 目录下 `dart run update_version.dart`。
+//
+// 3.0.0 起原生库随包源码编译，不再有 android/build.gradle、podspec 或
+// 上游 release 的版本需要一并更新。
+
 import 'dart:io';
 
 const projectRoot = '..';
-const toVersion = '2.3.0';
+const toVersion = '3.0.0';
 
 void main() {
   final changes = <VersionChange>[
@@ -9,16 +16,6 @@ void main() {
       path: '$projectRoot/pubspec.yaml',
       pattern: RegExp(r'^version:\s+\d+\.\d+\.\d+', multiLine: true),
       replacement: 'version: $toVersion',
-    ),
-    VersionChange(
-      path: '$projectRoot/android/build.gradle',
-      pattern: RegExp(r'^version\s*=\s*"\d+\.\d+\.\d+"', multiLine: true),
-      replacement: 'version = "$toVersion"',
-    ),
-    VersionChange(
-      path: '$projectRoot/darwin/sqlite3_simple.podspec',
-      pattern: RegExp(r"^\s*s\.version\s*=\s*'\d+\.\d+\.\d+'", multiLine: true),
-      replacement: "  s.version          = '$toVersion'",
     ),
     VersionChange(
       path: '$projectRoot/README.md',
@@ -32,10 +29,11 @@ void main() {
     if (!file.existsSync()) continue;
 
     final content = file.readAsStringSync();
-    final match = change.pattern.firstMatch(content);
-    if (match == null) continue;
+    if (!change.pattern.hasMatch(content)) continue;
 
-    file.writeAsStringSync(content.replaceFirst(change.pattern, change.replacement));
+    file.writeAsStringSync(
+      content.replaceFirst(change.pattern, change.replacement),
+    );
   }
 }
 

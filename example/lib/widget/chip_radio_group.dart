@@ -45,7 +45,8 @@ class ChipRadioGroup<T> extends StatelessWidget {
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Opacity( // 加粗字体占位避免宽度变化
+                        Opacity(
+                          // 加粗字体占位避免宽度变化
                           opacity: 0,
                           child: Text(
                             e.value,

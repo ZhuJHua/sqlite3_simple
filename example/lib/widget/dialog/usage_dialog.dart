@@ -34,7 +34,10 @@ class UsageDialog extends StatelessWidget {
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxBodyHeight),
               child: const SingleChildScrollView(
-                child: Text(_usage, style: TextStyle(fontSize: 16, height: 1.3)),
+                child: Text(
+                  _usage,
+                  style: TextStyle(fontSize: 16, height: 1.3),
+                ),
               ),
             ),
           ],

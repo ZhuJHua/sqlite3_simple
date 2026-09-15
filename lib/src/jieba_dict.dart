@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
 import 'bindings.dart';
@@ -10,69 +11,92 @@ import 'common/jieba_dict_type.dart';
 /// Marker written next to an extracted dictionary so repeat calls are cheap.
 const _stampName = '.sqlite3_simple_stamp';
 
-/// Unpacks the cppjieba dictionary that is compiled into the native library
-/// and returns the statement that points the tokenizer at it:
-/// `SELECT jieba_dict('<dir>');`
+/// Unpacks the cppjieba dictionary compiled into the native library into [dir]
+/// and points the tokenizer at it. Returns the directory that was used.
 ///
 /// cppjieba reads its dictionaries through `ifstream`, so they have to exist as
-/// real files; there is no in-memory entry point to bind to. The files are
-/// carried inside the library as zlib streams and written out here on first
-/// use.
+/// real files; there is no in-memory entry point to bind to. The files travel
+/// inside the library as zlib streams and are written out here.
 ///
 /// [dir] defaults to a content-addressed directory under the system temp
-/// directory. Flutter applications should pass a persistent location instead
-/// (for example `path_provider`'s application support directory), because the
-/// temp directory can be reclaimed by the OS.
+/// directory. **Applications should pass a persistent location** (for example
+/// `path_provider`'s application support directory), because the temp
+/// directory can be reclaimed by the OS.
 ///
-/// Execute the returned statement on the connection *before* the first
-/// `jieba_query()`: the tokenizer builds its `cppjieba::Jieba` lazily on first
-/// use and aborts the process if the dictionary path is not set by then.
-Future<String> saveJiebaDict({
-  String? dir,
-  bool overwriteWhenExist = false,
-}) async {
-  final archive = jiebaArchiveBytes();
-  final entries = _unpack(archive);
-  if (entries.isEmpty) {
+/// This is deliberately synchronous, so it can run from a synchronous database
+/// constructor. Unpacking writes about 5.6 MB and only happens the first time:
+/// afterwards a stamp file matching the current build short-circuits it.
+///
+/// Call this before the first `jieba_query()`. The dictionary path is a single
+/// process-wide native global and the segmenter built from it is a
+/// function-local static, so **one call covers every connection, every
+/// connection pool and every isolate in the process** — there is no need to
+/// run `SELECT jieba_dict(...)` per connection.
+String installJiebaDict({String? dir, bool overwriteWhenExist = false}) {
+  final archive = _archive;
+  if (archive.length < 4 || _entryCount(archive) == 0) {
     throw StateError(
       'This build of sqlite3_simple has no jieba dictionary. It was built with '
       "the user-define `jieba: false`; remove it to use jieba_query().",
     );
   }
 
-  final target = Directory(dir ?? _defaultDir(archive));
+  final fingerprint = _archiveFingerprint;
+  final target = Directory(dir ?? _defaultDirFor(fingerprint));
   final stamp = File(p.join(target.path, _stampName));
 
-  if (!overwriteWhenExist && stamp.existsSync()) {
-    return _statementFor(target.path);
-  }
-
-  await target.create(recursive: true);
-  await Future.wait([
-    for (final entry in entries.entries)
+  // Decompressing is ~5.6 MB of work, so only touch the archive when the
+  // directory is missing or was written by a different build.
+  final fresh =
+      !overwriteWhenExist &&
+      stamp.existsSync() &&
+      stamp.readAsStringSync() == fingerprint;
+  if (!fresh) {
+    target.createSync(recursive: true);
+    for (final entry in _unpack(archive).entries) {
       File(
         p.join(target.path, entry.key),
-      ).writeAsBytes(entry.value, flush: true),
-  ]);
-  await stamp.writeAsString(_fingerprint(archive), flush: true);
+      ).writeAsBytesSync(entry.value, flush: true);
+    }
+    stamp.writeAsStringSync(fingerprint, flush: true);
+  }
 
-  return _statementFor(target.path);
+  _setNativeDictPath(target.path);
+  return target.path;
 }
 
-/// The directory [saveJiebaDict] would use for the current build, without
-/// writing anything.
-String defaultJiebaDictDir() => _defaultDir(jiebaArchiveBytes());
+/// The directory [installJiebaDict] would use by default, without writing
+/// anything.
+String defaultJiebaDictDir() => _defaultDirFor(_archiveFingerprint);
 
-String _statementFor(String dir) =>
+/// The archive never changes within a process, so copying it out of the
+/// library and checksumming it is worth doing once.
+final Uint8List _archive = jiebaArchiveBytes();
+final String _archiveFingerprint = _fingerprint(_archive);
+
+/// The statement that points the tokenizer at [dir], for callers that would
+/// rather drive it through SQL than through [installJiebaDict].
+String jiebaDictStatement(String dir) =>
     "SELECT jieba_dict('${dir.replaceAll("'", "''")}');";
 
-String _defaultDir(Uint8List archive) => p.join(
-  Directory.systemTemp.path,
-  'sqlite3_simple',
-  'jieba-${_fingerprint(archive)}',
-);
+void _setNativeDictPath(String dir) {
+  final native = dir.toNativeUtf8();
+  try {
+    if (setJiebaDictPath(native.cast()) == 0) {
+      throw StateError('Failed to set the jieba dictionary path to "$dir".');
+    }
+  } finally {
+    calloc.free(native);
+  }
+}
 
-/// Cheap, stable identity for an archive: length plus a rolling checksum. Good
+String _defaultDirFor(String fingerprint) =>
+    p.join(Directory.systemTemp.path, 'sqlite3_simple', 'jieba-$fingerprint');
+
+int _entryCount(Uint8List archive) =>
+    ByteData.sublistView(archive).getUint32(0, Endian.little);
+
+/// Cheap, stable identity for an archive: length plus an FNV-1a checksum. Good
 /// enough to tell two builds apart without pulling in `package:crypto`.
 String _fingerprint(Uint8List archive) {
   var hash = 0x811c9dc5;

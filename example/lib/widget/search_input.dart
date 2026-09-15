@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 class SearchInput extends StatefulWidget {
   final ValueChanged<String> onChanged;
 
-  const SearchInput({
-    super.key,
-    required this.onChanged
-  });
+  const SearchInput({super.key, required this.onChanged});
 
   @override
   State<SearchInput> createState() => _SearchInputState();

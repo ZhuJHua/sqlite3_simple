@@ -60,6 +60,15 @@ void main(List<String> args) async {
         packageRoot.resolve('src/cppjieba/deps/').toFilePath(),
       ],
       defines: {if (withJieba) 'USE_JIEBA': '1'},
+      // native_toolchain_c defaults Android to c++_shared, which expects
+      // libc++_shared.so to be in the APK. This package has no Gradle module
+      // to contribute it, and the library's only boundary is the C ABI of
+      // sqlite3_simple_entry, so static libc++ is both safe and self-contained.
+      // Other targets keep their defaults: libc++/libstdc++ are system
+      // libraries there.
+      cppLinkStdLib: input.config.code.targetOS == OS.android
+          ? 'c++_static'
+          : null,
       flags: [
         // The vendored sources are compiled as-is; upstream's CMake silences
         // warnings the same way (add_definitions(-w)). Without this every

@@ -32,11 +32,13 @@ mixin Sqlite3Fts5Creator<TDb extends CommonDatabase> on IDbManager<TDb> {
     ''');
 
     /// 触发器
-    const newInsert = '''
+    const newInsert =
+        '''
       INSERT INTO $fts5Table(rowid, $title, $content, $insertDate) 
         VALUES (new.$id, new.$title, new.$content, new.$insertDate);
     ''';
-    const deleteInsert = '''
+    const deleteInsert =
+        '''
       INSERT INTO $fts5Table($fts5Table, rowid, $title, $content, $insertDate) 
         VALUES ('delete', old.$id, old.$title, old.$content, old.$insertDate);
     ''';
@@ -79,18 +81,15 @@ class Sqlite3Dao extends MainTableDaoBase<CommonDatabase> {
 
   /// 将查询结果转为实体类
   List<MainTableRow> _toMainTableRows(ResultSet resultSet) {
-    return List.generate(
-      resultSet.length,
-          (i) {
-        final r = resultSet.elementAt(i);
-        return MainTableRow(
-          id: r[id],
-          title: r[title],
-          content: r[content],
-          insertDate: (r[insertDate] as int).toEntity(),
-        );
-      },
-    );
+    return List.generate(resultSet.length, (i) {
+      final r = resultSet.elementAt(i);
+      return MainTableRow(
+        id: r[id],
+        title: r[title],
+        content: r[content],
+        insertDate: (r[insertDate] as int).toEntity(),
+      );
+    });
   }
 
   @override
@@ -104,7 +103,8 @@ class Sqlite3Dao extends MainTableDaoBase<CommonDatabase> {
   @override
   Future<List<MainTableRow>> search(String value, Tokenizer tokenizer) async {
     const wrapperSql = "'${ZeroWidth.start}', '${ZeroWidth.end}'";
-    final resultSet = db.select('''
+    final resultSet = db.select(
+      '''
       SELECT 
         rowid AS $id, 
         simple_highlight($fts5Table, 0, $wrapperSql) AS $title, 
@@ -112,7 +112,9 @@ class Sqlite3Dao extends MainTableDaoBase<CommonDatabase> {
         $insertDate 
       FROM $fts5Table 
       WHERE $fts5Table MATCH ${tokenizer.name}_query(?);
-    ''', [value]);
+    ''',
+      [value],
+    );
     return _toMainTableRows(resultSet);
   }
 
@@ -126,12 +128,17 @@ class Sqlite3Dao extends MainTableDaoBase<CommonDatabase> {
   Future<void> updateAll() async {
     final mainTableRowList = await selectAll();
     final updateStmt = db.prepare(
-        "UPDATE $mainTable SET $title = ?, $content = ?, $insertDate = ? WHERE $id = ?;");
+      "UPDATE $mainTable SET $title = ?, $content = ?, $insertDate = ? WHERE $id = ?;",
+    );
     for (int i = 0; i < mainTableRowList.length; i++) {
       final oldRow = mainTableRowList[i];
       final newRow = createRandomRow(i);
-      updateStmt.execute(
-          [newRow.title, newRow.content, newRow.insertDate.toDb(), oldRow.id]);
+      updateStmt.execute([
+        newRow.title,
+        newRow.content,
+        newRow.insertDate.toDb(),
+        oldRow.id,
+      ]);
     }
     updateStmt.close();
   }

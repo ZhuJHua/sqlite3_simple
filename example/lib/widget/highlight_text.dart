@@ -10,18 +10,28 @@ class HighlightText extends RegExpSpecialText {
   HighlightText(this.highLightTextStyle);
 
   @override
-  InlineSpan finishText(int start, Match match,
-      {TextStyle? textStyle, SpecialTextGestureTapCallback? onTap}) {
+  InlineSpan finishText(
+    int start,
+    Match match, {
+    TextStyle? textStyle,
+    SpecialTextGestureTapCallback? onTap,
+  }) {
     final actualText = match[0] ?? "";
     // 使用正则表达式清除零宽字符，避免实际渲染零宽字符导致文本宽高发生微小的变动
-    final showingText = actualText.replaceAll(RegExp('[${ZeroWidth.start}${ZeroWidth.end}]'), '');
+    final showingText = actualText.replaceAll(
+      RegExp('[${ZeroWidth.start}${ZeroWidth.end}]'),
+      '',
+    );
     return SpecialTextSpan(
       text: showingText,
       actualText: actualText,
       style: highLightTextStyle(textStyle ?? const TextStyle()),
       recognizer: onTap == null
           ? null
-          : (TapGestureRecognizer()..onTap = () { onTap.call(actualText); }),
+          : (TapGestureRecognizer()
+              ..onTap = () {
+                onTap.call(actualText);
+              }),
     );
   }
 

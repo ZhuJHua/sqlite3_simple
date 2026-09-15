@@ -9,11 +9,7 @@ class CommonDialog extends StatelessWidget {
   final Widget child;
   final String closeLabel;
 
-  const CommonDialog({
-    super.key,
-    required this.child,
-    this.closeLabel = '确定',
-  });
+  const CommonDialog({super.key, required this.child, this.closeLabel = '确定'});
 
   @override
   Widget build(BuildContext context) {

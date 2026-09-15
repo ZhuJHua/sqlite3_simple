@@ -31,11 +31,13 @@ class AppDatabase extends _$AppDatabase {
     final title = main.title.name;
     final content = main.content.name;
     final insertDate = main.insertDate.name;
-    final newInsert = '''
+    final newInsert =
+        '''
       INSERT INTO $fts5Table(rowid, $title, $content, $insertDate) 
         VALUES (new.$id, new.$title, new.$content, new.$insertDate);
     ''';
-    final deleteInsert = '''
+    final deleteInsert =
+        '''
       INSERT INTO $fts5Table($fts5Table, rowid, $title, $content, $insertDate) 
         VALUES ('delete', old.$id, old.$title, old.$content, old.$insertDate);
     ''';
@@ -55,7 +57,7 @@ class AppDatabase extends _$AppDatabase {
           $deleteInsert
           $newInsert
         END;
-    ''', "${mainTable}_update")
+    ''', "${mainTable}_update"),
     ];
   }
 }

@@ -2,8 +2,8 @@ import 'package:drift/drift.dart';
 
 extension DatabaseConnectionUserEx on DatabaseConnectionUser {
   Fts5InsertStatement<T, D> intoFts5<T extends VirtualTableInfo, D>(
-      VirtualTableInfo<T, D> table,
-      ) => Fts5InsertStatement(this, table);
+    VirtualTableInfo<T, D> table,
+  ) => Fts5InsertStatement(this, table);
 }
 
 class Fts5InsertStatement<T extends VirtualTableInfo, D>

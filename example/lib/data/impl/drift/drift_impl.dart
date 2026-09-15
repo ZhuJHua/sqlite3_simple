@@ -22,21 +22,22 @@ class DriftDbManager extends DbManager<DriftDao, AppDatabase>
 
   @override
   Future<void> init() async {
-    sqlite3.loadSimpleExtension();
-
     final docDir = await getApplicationDocumentsDirectory();
-    final jiebaDictPath = join(docDir.path, "sqlite3_simple_example/jieba_dict");
-    final jiebaDictSql =
-        await sqlite3.saveJiebaDict(jiebaDictPath, overwriteWhenExist: true);
-    if (kDebugMode) print("用于设置结巴分词字典路径：$jiebaDictSql");
+    final jiebaDictPath = join(
+      docDir.path,
+      "sqlite3_simple_example/jieba_dict",
+    );
+    // 词典内嵌在原生库里，jiebaDictDir 负责解压落盘并把路径写进原生全局，
+    // 所以不需要在每条连接上执行 SELECT jieba_dict(...)。目录里有戳就跳过解压。
+    sqlite3.loadSimpleExtension(jiebaDictDir: jiebaDictPath);
+    if (kDebugMode) print("结巴分词字典路径：$jiebaDictPath");
 
     final db = AppDatabase(DatabaseConnection(NativeDatabase.memory()));
     dao = DriftDao(db);
 
-    await db.customStatement(jiebaDictSql);
-    final init = await db
-        .selectExpressions([JiebaQuery("Jieba分词初始化（提前加载避免后续等待）")])
-        .getSingle();
+    final init = await db.selectExpressions([
+      JiebaQuery("Jieba分词初始化（提前加载避免后续等待）"),
+    ]).getSingle();
     if (kDebugMode) print(init.rawData.data);
   }
 
@@ -61,8 +62,10 @@ class DriftDao extends MainTableDaoBase<AppDatabase> {
   @override
   Future<void> insertRandomData(int length) {
     return db.batch((b) {
-      b.insertAll(mainTable,
-          Iterable.generate(length, (i) => createRandomRow(i).toCompanion()));
+      b.insertAll(
+        mainTable,
+        Iterable.generate(length, (i) => createRandomRow(i).toCompanion()),
+      );
     });
   }
 
@@ -77,12 +80,14 @@ class DriftDao extends MainTableDaoBase<AppDatabase> {
   late final idExpr = fts5Table.fts5RowId;
   late final titleExpr = _simpleHighlight(0);
   late final contentExpr = _simpleHighlight(1);
-  late final insertDateExpr = CustomExpression<DateTime>(mainTable.insertDate.name);
+  late final insertDateExpr = CustomExpression<DateTime>(
+    mainTable.insertDate.name,
+  );
   late final List<Expression> searchExprList = [
     idExpr,
     titleExpr,
     contentExpr,
-    insertDateExpr
+    insertDateExpr,
   ];
 
   @override
@@ -90,21 +95,21 @@ class DriftDao extends MainTableDaoBase<AppDatabase> {
     final query = fts5Table.selectOnly()
       ..addColumns(searchExprList)
       ..where(
-        fts5Table.match(
-          switch (tokenizer) {
-            Tokenizer.simple => SimpleQuery(value),
-            Tokenizer.jieba => JiebaQuery(value)
-          },
-        ),
+        fts5Table.match(switch (tokenizer) {
+          Tokenizer.simple => SimpleQuery(value),
+          Tokenizer.jieba => JiebaQuery(value),
+        }),
       );
     final result = await query.get();
     return result
-        .map((it) => MainTableRow(
-              id: it.read(idExpr)!,
-              title: it.read(titleExpr)!,
-              content: it.read(contentExpr)!,
-              insertDate: it.read(insertDateExpr)!,
-            ))
+        .map(
+          (it) => MainTableRow(
+            id: it.read(idExpr)!,
+            title: it.read(titleExpr)!,
+            content: it.read(contentExpr)!,
+            insertDate: it.read(insertDateExpr)!,
+          ),
+        )
         .toList();
   }
 
@@ -118,12 +123,14 @@ class DriftDao extends MainTableDaoBase<AppDatabase> {
   Future<List<MainTableRow>> selectAll() async {
     final items = await mainTable.select().get();
     return items
-        .map((it) => MainTableRow(
-              id: it.id,
-              title: it.title,
-              content: it.content,
-              insertDate: it.insertDate,
-            ))
+        .map(
+          (it) => MainTableRow(
+            id: it.id,
+            title: it.title,
+            content: it.content,
+            insertDate: it.insertDate,
+          ),
+        )
         .toList();
   }
 

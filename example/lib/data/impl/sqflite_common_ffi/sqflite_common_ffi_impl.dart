@@ -12,7 +12,8 @@ import '../../main_table_row.dart';
 import '../../main_table_schema.dart';
 import '../pinyin_dict.dart';
 
-final class SqfliteCommonFfiDbManager extends DbManager<SqfliteCommonFfiDao, Database>
+final class SqfliteCommonFfiDbManager
+    extends DbManager<SqfliteCommonFfiDao, Database>
     with PinyinDictSaver {
   @override
   late final SqfliteCommonFfiDao dao;
@@ -21,13 +22,15 @@ final class SqfliteCommonFfiDbManager extends DbManager<SqfliteCommonFfiDao, Dat
   Future<void> init() async {
     sqfliteFfiInit();
 
-    sqlite3.loadSimpleExtension();
-
     final docDir = await getApplicationDocumentsDirectory();
-    final jiebaDictPath = join(docDir.path, "sqlite3_simple_example/jieba_dict");
-    final jiebaDictSql =
-        await sqlite3.saveJiebaDict(jiebaDictPath, overwriteWhenExist: true);
-    if (kDebugMode) print("用于设置结巴分词字典路径：$jiebaDictSql");
+    final jiebaDictPath = join(
+      docDir.path,
+      "sqlite3_simple_example/jieba_dict",
+    );
+    // 词典内嵌在原生库里，jiebaDictDir 负责解压落盘并把路径写进原生全局，
+    // 所以不需要在每条连接上执行 SELECT jieba_dict(...)。目录里有戳就跳过解压。
+    sqlite3.loadSimpleExtension(jiebaDictDir: jiebaDictPath);
+    if (kDebugMode) print("结巴分词字典路径：$jiebaDictPath");
 
     final db = await databaseFactoryFfi.openDatabase(
       inMemoryDatabasePath,
@@ -38,7 +41,6 @@ final class SqfliteCommonFfiDbManager extends DbManager<SqfliteCommonFfiDao, Dat
     );
     dao = SqfliteCommonFfiDao(db);
 
-    db.execute(jiebaDictSql);
     final init = await db.rawQuery(
       "SELECT jieba_query('Jieba分词初始化（提前加载避免后续等待）')",
     );
@@ -68,11 +70,13 @@ final class SqfliteCommonFfiDbManager extends DbManager<SqfliteCommonFfiDao, Dat
     ''');
 
     /// 触发器
-    const newInsert = '''
+    const newInsert =
+        '''
       INSERT INTO $fts5Table(rowid, $title, $content, $insertDate) 
         VALUES (new.$id, new.$title, new.$content, new.$insertDate);
     ''';
-    const deleteInsert = '''
+    const deleteInsert =
+        '''
       INSERT INTO $fts5Table($fts5Table, rowid, $title, $content, $insertDate) 
         VALUES ('delete', old.$id, old.$title, old.$content, old.$insertDate);
     ''';
@@ -143,7 +147,7 @@ class SqfliteCommonFfiDao extends MainTableDaoBase<Database> {
         "rowid AS $id",
         "simple_highlight($fts5Table, 0, $wrapperSql) AS $title",
         "simple_highlight($fts5Table, 1, $wrapperSql) AS $content",
-        insertDate
+        insertDate,
       ],
       where: "$fts5Table MATCH ${tokenizer.name}_query(?)",
       whereArgs: [value],

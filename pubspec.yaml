@@ -1,8 +1,9 @@
 name: sqlite3_simple
-description: "基于 Simple (支持中文和拼音的 SQLite fts5 全文搜索扩展) 和 sqlite3.dart 的 Dart 库，用于 SQLite 中文和拼音全文搜索。原生库由 Dart Hooks 从随包源码编译。"
+description: "基于 Simple (支持中文和拼音的 SQLite fts5 全文搜索扩展) 和 sqlite3.dart 的 Dart 库，用于 SQLite 中文和拼音全文搜索。原生库由 Dart Hooks 从随包源码编译。SageMik/sqlite3_simple 的 fork。"
 version: 3.0.0
-homepage: https://github.com/SageMik
-repository: https://github.com/SageMik/sqlite3_simple
+homepage: https://github.com/ZhuJHua/sqlite3_simple
+repository: https://github.com/ZhuJHua/sqlite3_simple
+issue_tracker: https://github.com/ZhuJHua/sqlite3_simple/issues
 
 environment:
   sdk: ^3.10.0
@@ -22,9 +23,10 @@ topics:
   - pinyin
 
 dependencies:
-  code_assets: ^2.0.0
+  code_assets: ^1.2.1
+  ffi: ^2.1.0
   hooks: ^2.2.0
-  native_toolchain_c: ^0.19.4
+  native_toolchain_c: ^0.19.3
   path: ^1.9.0
   sqlite3: ^3.5.2
 

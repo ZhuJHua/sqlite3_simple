@@ -3,9 +3,7 @@
 import 'package:flutter/services.dart';
 import 'package:meta/meta.dart';
 
-import 'font_loader_io.dart'
-    if (dart.library.html) 'font_loader_web.dart'
-    show createFontLoader;
+import 'font_loader_io.dart' show createFontLoader;
 
 const String HarmonyOsSansSC = 'HarmonyOS Sans SC';
 
@@ -21,6 +19,6 @@ abstract class AppFontLoader {
   /// 加载首屏字体
   Future<void> loadFirstScreen();
 
-  /// 加载完整字体，用于 Web ，非 Web 不做任何操作
+  /// 加载完整字体，桌面和移动端不做任何操作
   Future<void> loadFull();
 }
