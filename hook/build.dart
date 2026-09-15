@@ -60,6 +60,16 @@ void main(List<String> args) async {
         packageRoot.resolve('src/cppjieba/deps/').toFilePath(),
       ],
       defines: {if (withJieba) 'USE_JIEBA': '1'},
+      // On Android libm is a separate shared object — unlike glibc, where the
+      // math symbols live in libc. cppjieba's IDF math pulls in `log`, and
+      // without this the reference stays undefined: the link still succeeds
+      // (Android does not pass -Wl,--no-undefined for shared libraries by
+      // default) and dlopen fails at startup with
+      // `cannot locate symbol "log"`. package:sqlite3's hook links it for the
+      // same reason.
+      libraries: input.config.code.targetOS == OS.android
+          ? const ['m']
+          : const [],
       // native_toolchain_c defaults Android to c++_shared, which expects
       // libc++_shared.so to be in the APK. This package has no Gradle module
       // to contribute it, and the library's only boundary is the C ABI of
@@ -74,6 +84,10 @@ void main(List<String> args) async {
         // warnings the same way (add_definitions(-w)). Without this every
         // build prints pages of deprecation notices from limonp.
         if (input.config.code.targetOS == OS.windows) '/w' else '-w',
+        // Turn an unresolved symbol into a link error instead of a dlopen
+        // failure at startup. This is what would have caught the missing libm
+        // above at build time.
+        if (input.config.code.targetOS == OS.android) '-Wl,--no-undefined',
         if (input.config.code.targetOS case OS.iOS || OS.macOS) ...[
           // clang would otherwise bake in the temporary directory that
           // native_toolchain_c compiles in, which hurts reproducibility.
