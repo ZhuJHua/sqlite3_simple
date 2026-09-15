@@ -65,5 +65,8 @@ jobs:
         with:
           channel: stable
           cache: true
-      - run: flutter build ${{ matrix.target }} --debug ${{ matrix.args }}
+      # Release is the mode that matters: it turns on linkingEnabled, which
+      # changes what native_toolchain_c emits. A debug-only matrix would miss
+      # the one configuration that can break.
+      - run: flutter build ${{ matrix.target }} --release ${{ matrix.args }}
         working-directory: example

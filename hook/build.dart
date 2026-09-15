@@ -81,7 +81,21 @@ void main(List<String> args) async {
           '@rpath/libsqlite3_simple.dylib',
         ],
       ],
-    ).build(input: input, output: output);
+    ).build(
+      input: input,
+      output: output,
+      // CLibrary.build() flips both of these to static + ToLinkHook when
+      // input.config.linkingEnabled is true, which is the case for Flutter
+      // release builds. That would emit a .a routed to a link hook this
+      // package does not have, and the build fails validation.
+      //
+      // Pinning them keeps every build mode on the one shape that is actually
+      // tested: a bundled dynamic library. Static linking would also put the
+      // extension entry point at the mercy of tree shaking — and a dropped
+      // symbol here does not degrade, it makes CREATE VIRTUAL TABLE fail.
+      routing: const [ToAppBundle()],
+      linkModePreference: LinkModePreference.dynamic,
+    );
 
     // native_toolchain_c only tracks the files it is handed, so without this
     // the hook would happily reuse a stale library after a header or the
