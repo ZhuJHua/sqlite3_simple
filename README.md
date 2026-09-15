@@ -32,6 +32,7 @@
   - [4. 打开数据库](#4-打开数据库)
   - [5. 创建主表、FTS5 虚表和触发器](#5-创建主表fts5-虚表和触发器)
   - [6. 查询](#6-查询)
+- [从其他分词器迁移](#从其他分词器迁移)
 - [致谢](#致谢)
 
 ## 前置准备
@@ -220,14 +221,25 @@ FTS5 内置的 `highlight()` / `snippet()` 可以直接用：分词器报给 `xT
 
 #### `prefix` 索引
 
-FTS5 的 `prefix='2'` 在 simple 分词器下**基本是冗余的**。实测（5000 行中文，macOS arm64）：
+FTS5 的 `prefix='2'` 在 simple 分词器下**基本是冗余的**。两个量级的实测（macOS arm64，文件库，每条查询 50 次取平均）：
+
+5000 行合成中文，单列：
 
 | | 索引体积 | `苹果` | `pingguo` | `pg` | `sj` |
 |---|---|---|---|---|---|
 | 不带 prefix | 1.38 MB | 0.060 ms | 0.092 ms | 0.311 ms | 0.65 ms |
 | `prefix='2'` | 1.69 MB (+23%) | 0.060 ms | 0.095 ms | 0.313 ms | 0.55 ms |
 
-多花 23% 索引体积，只在部分首字母查询上省下约 0.1 ms。`simple_query` 产出的前缀通配本来就落在很小的拼音词表上，扫描成本很低。建议不加。
+20000 篇日记体量的文本，两列 + external content，VACUUM 后比体积：
+
+| | 库体积 | `今天` | `西湖 散步` | `pingguo` | `sanbu` | `xh` | `sb` | `tq` |
+|---|---|---|---|---|---|---|---|---|
+| 不带 prefix | 10.70 MB | 1.172 ms | 0.348 ms | 0.042 ms | 0.854 ms | 3.647 ms | 2.525 ms | 2.237 ms |
+| `prefix='2'` | 13.27 MB (+24%) | 1.415 ms | 0.356 ms | 0.045 ms | 0.782 ms | 3.111 ms | 2.630 ms | 1.824 ms |
+
+两个规模上体积开销都是 23~24%，而耗时差异**没有一致方向**（有的快有的慢，都在噪声范围内）。首字母查询的成本在拼音候选的 OR 展开上，不在前缀索引上，所以前缀索引省不下什么。建议不加。
+
+复现脚本见 [`tool/bench_prefix.dart`](tool/bench_prefix.dart)。
 
 #### 示例
 
@@ -250,6 +262,23 @@ Future<List<MainTableRow>> search(String value, Tokenizer tokenizer) async {
   return _toMainTableRows(resultSet);
 }
 ```
+
+## 从其他分词器迁移
+
+FTS5 的分词器是写进表定义里的，换分词器必须**重建 FTS 虚表**，不能原地改。
+
+要注意的是重建时**触发器也要一起删掉再建**。同步主表和 FTS 表的那几个触发器独立于虚表存在，`DROP TABLE` 不会带走它们，而多数 ORM（例如 drift）生成的 `CREATE TRIGGER` 不带 `IF NOT EXISTS`，于是重建时会撞上已存在的触发器直接报错：
+
+```sql
+DROP TRIGGER IF EXISTS custom_insert;
+DROP TRIGGER IF EXISTS custom_delete;
+DROP TRIGGER IF EXISTS custom_update;
+DROP TABLE IF EXISTS t1;
+-- 然后按新的 tokenize='simple' 重新创建虚表和触发器
+INSERT INTO t1(t1) VALUES('rebuild');
+```
+
+`DROP TABLE IF EXISTS` 不要求分词器可用：即使库里存着一个当前进程认不出的分词器名，删表也能正常执行。所以从一个已经卸载的扩展迁移过来不会卡死。
 
 ## 致谢
 
