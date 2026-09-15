@@ -56,7 +56,7 @@ String randomBody(Random rng) =>
     insert.execute([body]);
   }
   db.execute('COMMIT');
-  insert.dispose();
+  insert.close();
   db.execute("INSERT INTO fts(fts) VALUES('rebuild')");
 
   final timings = <String, double>{};
