@@ -139,6 +139,43 @@ void main() {
     });
   });
 
+  group('query builders', () {
+    // README 里那张对照表的可执行版本。simple_query 和 jieba_query 对拉丁
+    // 字母段产出的串必须逐字相同，只有汉字段不同 —— 这是「jieba_query 是
+    // simple_query 的严格改进版」这个结论成立的前提。
+    String simple(String q) =>
+        db.select('SELECT simple_query(?) AS v', [q]).single['v'] as String;
+    String jieba(String q) =>
+        db.select('SELECT jieba_query(?) AS v', [q]).single['v'] as String;
+
+    setUp(() {
+      installJiebaDict();
+      db.select("SELECT jieba_query('预热')");
+    });
+
+    test('latin input produces identical output', () {
+      for (final q in ['pingguo', 'pg', 'zhongwen']) {
+        expect(jieba(q), simple(q), reason: q);
+      }
+    });
+
+    test('jieba_query keeps Han words whole, simple_query splits per char', () {
+      expect(simple('苹果'), '"苹" AND "果"');
+      expect(jieba('苹果'), '"苹果"');
+      expect(simple('清华大学'), '"清" AND "华" AND "大" AND "学"');
+      expect(jieba('清华大学'), '"清华大学"');
+    });
+
+    test('mixed input splits on the Han segment only', () {
+      final s = simple('Jieba分词');
+      final j = jieba('Jieba分词');
+      expect(s, endsWith('"分" AND "词"'));
+      expect(j, endsWith('"分词"'));
+      // 拉丁部分一致
+      expect(s.split(' AND ').first, j.split(' AND ').first);
+    });
+  });
+
   group('tokenizer options', () {
     test("tokenize='simple 0' disables pinyin matching", () {
       final plain = sqlite3.openInMemory();

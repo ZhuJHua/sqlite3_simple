@@ -196,7 +196,42 @@ Future<void> createMainAndFts5(CommonDatabase db) async {
 
 ### 6. 查询
 
-参阅 [Simple](https://github.com/wangfenjin/simple) 的说明，根据需要调用 `jieba_query`、`simple_query`、`highlight`、`simple_highlight` 进行查询，例如 [`Sqlite3Dao.search()`](./example/lib/data/impl/sqlite3/sqlite3_dao.dart)：
+参阅 [Simple](https://github.com/wangfenjin/simple) 的说明，根据需要调用 `jieba_query`、`simple_query`、`highlight`、`simple_highlight` 进行查询。
+
+#### `simple_query` 还是 `jieba_query`？
+
+两者都返回**拼好的 MATCH 查询串**，可以直接绑进 `WHERE ... MATCH ?`。区别只在汉字段：
+
+| 输入 | `simple_query` | `jieba_query` |
+|---|---|---|
+| `苹果` | `"苹" AND "果"` | `"苹果"` |
+| `清华大学` | `"清" AND "华" AND "大" AND "学"` | `"清华大学"` |
+| `pingguo` | `( p+i+n+g+g+u+o* OR ping+gu+o* OR ping+guo* OR pingguo* )` | 完全相同 |
+| `pg` | `( p+g* OR pg* )` | 完全相同 |
+| `Jieba分词` | `( j+i+e+... ) AND "分" AND "词"` | `( j+i+e+... ) AND "分词"` |
+
+**拉丁字母段两者逐字相同**（都走拼音音节切分），汉字段 `jieba_query` 用的是结巴切出的词短语而不是逐字 AND，精度更高。所以装了词典的话，`jieba_query` 可以当作 `simple_query` 的严格改进版单独使用，不需要按输入形态分流。
+
+只有在不想付出结巴词典那 2 MB 体积时才需要 `simple_query`（配合 `jieba: false`）。
+
+#### 高亮
+
+FTS5 内置的 `highlight()` / `snippet()` 可以直接用：分词器报给 `xToken` 的是**输入文本的字节偏移**，拼音等同位 token 打了 `FTS5_TOKEN_COLOCATED`，所以在 external content 表上取到的是原文片段，拼音查询也能正确标中对应的汉字。`simple_highlight()` 是 Simple 自带的版本，行为类似。
+
+#### `prefix` 索引
+
+FTS5 的 `prefix='2'` 在 simple 分词器下**基本是冗余的**。实测（5000 行中文，macOS arm64）：
+
+| | 索引体积 | `苹果` | `pingguo` | `pg` | `sj` |
+|---|---|---|---|---|---|
+| 不带 prefix | 1.38 MB | 0.060 ms | 0.092 ms | 0.311 ms | 0.65 ms |
+| `prefix='2'` | 1.69 MB (+23%) | 0.060 ms | 0.095 ms | 0.313 ms | 0.55 ms |
+
+多花 23% 索引体积，只在部分首字母查询上省下约 0.1 ms。`simple_query` 产出的前缀通配本来就落在很小的拼音词表上，扫描成本很低。建议不加。
+
+#### 示例
+
+例如 [`Sqlite3Dao.search()`](./example/lib/data/impl/sqlite3/sqlite3_dao.dart)：
 
 
 ```dart
