@@ -302,6 +302,17 @@ INSERT INTO t1(t1) VALUES('rebuild');
 
 `DROP TABLE IF EXISTS` 不要求分词器可用：即使库里存着一个当前进程认不出的分词器名，删表也能正常执行。所以从一个已经卸载的扩展迁移过来不会卡死。
 
+### 两种失败模式的区别
+
+如果迁移没做干净，读者需要知道哪种情况是致命的：
+
+| 情形 | 表现 | 严重程度 |
+|---|---|---|
+| 库里的分词器名当前不可用 | `CREATE VIRTUAL TABLE` 和查询抛 `SqliteException(1): no such tokenizer: ...`，`DROP TABLE` 仍可执行 | **局部、可恢复**。进程存活，其他 SQL 正常，捕获异常即可降级 |
+| 启用了结巴但没装词典 | cppjieba 在首次 `jieba_query()` 构造分词器时命中硬断言，**直接中止进程** | **致命、无法捕获**。不是异常，是 `abort()` |
+
+所以分词器名对不上顶多是搜不出东西，而词典缺失会让应用直接消失。这也是 [`installJiebaDict`](#3-加载-simple-扩展) 要在第一次 `jieba_query()` 之前调用、且目录必须持久的原因 —— 临时目录被系统回收后，表现就是「用了一阵子之后突然崩」。
+
 ## 致谢
 
 [Simple](https://github.com/wangfenjin/simple)：支持中文和拼音的 SQLite FTS5 全文搜索扩展。
