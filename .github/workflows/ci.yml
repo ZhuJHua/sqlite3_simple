@@ -15,9 +15,10 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
-      - run: dart pub get
-      - run: dart format --output=none --set-exit-if-changed lib hook test example/sqlite3_simple_example.dart
-      - run: dart analyze --fatal-infos
+      # example/ 依赖 Flutter SDK，这两个 job 只装了 Dart。
+      - run: dart pub get --no-example
+      - run: dart format --output=none --set-exit-if-changed lib hook test tool example/sqlite3_simple_example.dart
+      - run: dart analyze --fatal-infos lib hook test tool
 
   test:
     name: dart test (${{ matrix.os }})
@@ -31,7 +32,7 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: stable
-      - run: dart pub get
+      - run: dart pub get --no-example
       # Compiles the vendored C++ through the build hook, then exercises the
       # tokenizer, pinyin search and the embedded jieba dictionary.
       - run: dart test
