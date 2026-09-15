@@ -37,6 +37,13 @@ jobs:
       # tokenizer, pinyin search and the embedded jieba dictionary.
       - run: dart test
       - run: dart run example/sqlite3_simple_example.dart
+      # The `jieba: false` user-define can only be exercised from a package
+      # that depends on this one, since user_defines come from the root
+      # package. Same reason the fixture exists at all.
+      - run: dart pub get
+        working-directory: test_fixtures/no_jieba
+      - run: dart test
+        working-directory: test_fixtures/no_jieba
 
   build:
     name: flutter build ${{ matrix.target }}

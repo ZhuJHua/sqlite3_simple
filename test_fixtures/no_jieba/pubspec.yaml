@@ -1,0 +1,23 @@
+# 验证 `jieba: false` 这个 user-define 分支。
+#
+# user_defines 只能由根包声明，所以这条路径没法在 sqlite3_simple 自己的
+# 测试套件里覆盖 —— 需要一个把它当依赖的独立根包。
+name: sqlite3_simple_no_jieba
+description: 不带结巴词典构建 sqlite3_simple 的测试夹具。
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  sqlite3: ^3.5.2
+  sqlite3_simple:
+    path: ../../
+
+dev_dependencies:
+  test: ^1.26.0
+
+hooks:
+  user_defines:
+    sqlite3_simple:
+      jieba: false

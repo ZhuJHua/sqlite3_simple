@@ -32,3 +32,4 @@ build/
 
 /scripts/
 /example/scripts/
+/test_fixtures/
