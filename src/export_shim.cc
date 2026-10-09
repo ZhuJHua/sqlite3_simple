@@ -29,13 +29,49 @@ extern "C" int sqlite3_simple_init(sqlite3 *db, char **pzErrMsg, const sqlite3_a
 extern "C" const unsigned char sqlite3_simple_jieba_archive[];
 extern "C" const unsigned long sqlite3_simple_jieba_archive_size;
 
+// sqlite3_api is defined by SQLITE_EXTENSION_INIT1 in simple/entry.cc and set
+// by every call of sqlite3_simple_init. The routines table is one process-wide
+// object inside the SQLite library, so the pointer stays valid for every later
+// connection.
+SQLITE_EXTENSION_INIT3
+
 extern "C" {
 
 /// `sqlite3_auto_extension` entry point, re-exported under the name the Dart
 /// bindings look up.
+///
+/// Auto extensions run inside `sqlite3_open_v2`, before the caller can issue
+/// `PRAGMA key`. On an encrypted database (SQLCipher, SQLite3MultipleCiphers)
+/// the schema is unreadable at that point, and the FTS5 API is only reachable
+/// through `SELECT fts5(?1)`, so the tokenizer registration fails with
+/// SQLITE_NOTADB. That is not an error of this extension: the SQL functions
+/// are already in place, and the tokenizer is registered later through
+/// `sqlite3_simple_register_tokenizer` once the connection is keyed. Any other
+/// failure still aborts the open.
+///
+/// Returning SQLITE_OK is not enough on its own: the failed prepare left
+/// SQLITE_NOTADB on the handle, and `sqlite3_open_v2` checks
+/// `sqlite3_errcode()` after running the auto extensions. A pragma that needs
+/// no schema succeeds on the unkeyed connection and resets that state.
 SQLITE3_SIMPLE_EXPORT int sqlite3_simple_entry(sqlite3 *db, char **pzErrMsg,
                                                const sqlite3_api_routines *pApi) {
-  return sqlite3_simple_init(db, pzErrMsg, pApi);
+  int rc = sqlite3_simple_init(db, pzErrMsg, pApi);
+  if (rc != SQLITE_NOTADB) return rc;
+  return sqlite3_exec(db, "PRAGMA busy_timeout", 0, 0, 0);
+}
+
+/// Registers the `simple` tokenizer (and the FTS5 auxiliary functions) on an
+/// already open connection. Needed when the auto extension ran before the
+/// database could be read, i.e. after `PRAGMA key` on an encrypted database.
+///
+/// Re-registering the SQL functions on the way is harmless:
+/// `sqlite3_create_function` replaces an existing definition.
+///
+/// Returns SQLITE_MISUSE when `sqlite3_simple_entry` has never run in this
+/// process, otherwise the SQLite result code of the registration.
+SQLITE3_SIMPLE_EXPORT int sqlite3_simple_register_tokenizer(sqlite3 *db) {
+  if (sqlite3_api == 0) return SQLITE_MISUSE;
+  return sqlite3_simple_init(db, 0, sqlite3_api);
 }
 
 /// The zlib-compressed cppjieba dictionary archive built into this library.

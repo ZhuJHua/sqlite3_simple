@@ -33,6 +33,7 @@
   ```
 - **[新增]** `defaultJiebaDictDir()`，用于在不写盘的前提下查询默认词典目录。
 - **[新增]** 包根 `third_party.json`，机器可读的第三方许可清单，供在构建期生成许可页的项目直接读取。
+- **[新增]** 支持 SQLCipher / SQLite3MultipleCiphers 等加密库：`sqlite3_auto_extension` 在 `sqlite3_open` 内部、`PRAGMA key` 之前运行，此时 schema 不可读，而 FTS5 API 只能通过 `SELECT fts5(?1)` 取得，分词器注册会以 `SQLITE_NOTADB` 失败。入口现在把这一种失败视为"稍后注册"而不是让打开失败（SQL 函数照常注册），新增 `registerSimpleTokenizer(db)` 供 `PRAGMA key` 之后按连接补注册。本包自己的测试改在 SQLCipher 构建上跑（`hooks.user_defines.sqlite3.source: sqlcipher`，只影响本包的 `dart test`）。
 
 ### 内部
 

@@ -40,3 +40,33 @@ void loadSimpleExtension({String? jiebaDictDir}) {
   }
   if (jiebaDictDir != null) installJiebaDict(dir: jiebaDictDir);
 }
+
+/// Registers the `simple` tokenizer and the FTS5 auxiliary functions on [db].
+///
+/// [loadSimpleExtension] normally covers every connection, but auto extensions
+/// run inside `sqlite3_open` — before `PRAGMA key` on a SQLCipher or
+/// SQLite3MultipleCiphers database. The schema cannot be read yet and the FTS5
+/// API is only reachable through SQL, so the tokenizer part is skipped on such
+/// connections (the SQL functions are not affected). Call this once per
+/// connection right after `PRAGMA key`:
+///
+/// ```dart
+/// final db = sqlite3.open(path);
+/// db.execute("PRAGMA key = \"x'...'\"");
+/// registerSimpleTokenizer(db);
+/// ```
+///
+/// Calling it on a connection that already has the tokenizer is harmless.
+/// Throws a [SqliteException] when the registration fails, or when
+/// [loadSimpleExtension] has not run in this process.
+void registerSimpleTokenizer(Database db) {
+  final rc = registerTokenizer(db.handle.cast());
+  if (rc != 0) {
+    throw SqliteException(
+      extendedResultCode: rc,
+      message: rc == 21
+          ? 'loadSimpleExtension() must run before registerSimpleTokenizer()'
+          : 'Could not register the simple tokenizer',
+    );
+  }
+}

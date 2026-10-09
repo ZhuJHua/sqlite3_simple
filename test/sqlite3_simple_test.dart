@@ -242,4 +242,88 @@ void main() {
       expect(marked.single['h'] as String, contains('天气'));
     });
   });
+
+  group('encrypted connections', () {
+    const key =
+        "x'000102030405060708090a0b0c0d0e0f"
+        "101112131415161718191a1b1c1d1e1f'";
+
+    late Directory dir;
+    setUp(() => dir = Directory.systemTemp.createTempSync('simple_enc'));
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('this test build is SQLCipher', () {
+      final mem = sqlite3.openInMemory();
+      addTearDown(mem.close);
+      expect(mem.select('PRAGMA cipher_version'), isNotEmpty);
+    });
+
+    test('an unkeyed open succeeds and the SQL functions are present', () {
+      final path = '${dir.path}/enc.db';
+      final writer = sqlite3.open(path);
+      writer
+        ..execute('PRAGMA key = "$key"')
+        ..execute('CREATE TABLE t(x)')
+        ..close();
+
+      // Auto extensions ran before any PRAGMA key could; without the
+      // tolerance in sqlite3_simple_entry this open throws.
+      final enc = sqlite3.open(path);
+      addTearDown(enc.close);
+      enc.execute('PRAGMA key = "$key"');
+      expect(
+        enc.select('SELECT simple_query(?) AS q', ['中文']).single['q'],
+        isNotEmpty,
+      );
+    });
+
+    test('registerSimpleTokenizer after PRAGMA key enables the tokenizer', () {
+      final path = '${dir.path}/enc.db';
+      sqlite3.open(path)
+        ..execute('PRAGMA key = "$key"')
+        ..execute('CREATE TABLE seed(x)')
+        ..close();
+
+      final enc = sqlite3.open(path);
+      addTearDown(enc.close);
+      enc.execute('PRAGMA key = "$key"');
+
+      expect(
+        () => enc.execute(
+          "CREATE VIRTUAL TABLE t USING fts5(body, tokenize='simple')",
+        ),
+        throwsA(
+          isA<SqliteException>().having(
+            (e) => e.message,
+            'message',
+            contains('no such tokenizer'),
+          ),
+        ),
+      );
+
+      registerSimpleTokenizer(enc);
+      enc
+        ..execute("CREATE VIRTUAL TABLE t USING fts5(body, tokenize='simple')")
+        ..execute("INSERT INTO t(body) VALUES ('中文分词')");
+      expect(
+        enc.select('SELECT body FROM t WHERE t MATCH simple_query(?)', [
+          'zhongwen',
+        ]),
+        hasLength(1),
+      );
+      expect(
+        enc.select('SELECT simple_highlight(t, 0, ?, ?) AS h FROM t', [
+          '[',
+          ']',
+        ]),
+        hasLength(1),
+      );
+    });
+
+    test('registering twice on one connection is harmless', () {
+      registerSimpleTokenizer(db);
+      insert(['今天天气不错']);
+      expect(search('天气'), ['今天天气不错']);
+    });
+  });
 }

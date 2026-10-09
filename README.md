@@ -133,6 +133,18 @@ db.select("SELECT jieba_query('Jieba分词初始化（提前加载避免后续�
 
 上述初始化逻辑可以参考 [`example/lib/data/impl/sqlite3/sqlite3_impl.dart`](./example/lib/data/impl/sqlite3/sqlite3_impl.dart)。
 
+#### 加密数据库（SQLCipher / SQLite3MultipleCiphers）
+
+`sqlite3` 可以通过 user-define 换用 SQLCipher 或 SQLite3MultipleCiphers 构建。这类库要求 `PRAGMA key` 是连接上的第一条语句，而 `sqlite3_auto_extension` 注册的扩展在 `sqlite3_open` **内部**、拿到连接之前就已经执行：此时 schema 读不出来，FTS5 API 又只能通过 `SELECT fts5(?1)` 取得，分词器注册会失败。本库把这一种失败（`SQLITE_NOTADB`）视为"稍后注册"，打开照常成功，`simple_query()` 等 SQL 函数也照常可用；分词器在 `PRAGMA key` 之后按连接补注册一次即可：
+
+```dart
+final db = sqlite3.open(path);
+db.execute("PRAGMA key = \"x'...'\"");
+registerSimpleTokenizer(db);
+```
+
+连接池里的每条连接都要这样做（例如 drift 的 `NativeDatabase(setup:)` 回调）。在非加密库或已经注册过的连接上调用它是无害的。
+
 ### 5. 创建主表、FTS5 虚表和触发器
 
 根据 [SQLite FTS5 Extension](https://sqlite.org/fts5.html) 的说明和实际项目需求，创建主表、FTS5 虚表和触发器，例如 [`Sqlite3Fts5Creator.createMainAndFts5()`](./example/lib/data/impl/sqlite3/sqlite3_dao.dart)：

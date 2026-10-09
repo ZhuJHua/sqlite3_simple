@@ -18,6 +18,14 @@ external int _sqlite3SimpleEntry(
 Pointer<Void> simpleInitAddress() =>
     Native.addressOf<NativeFunction<_InitNative>>(_sqlite3SimpleEntry).cast();
 
+/// Registers the tokenizer on an open connection; see
+/// `sqlite3_simple_register_tokenizer` in `src/export_shim.cc`. Returns a
+/// SQLite result code.
+@Native<Int Function(Pointer<Void>)>(
+  symbol: 'sqlite3_simple_register_tokenizer',
+)
+external int registerTokenizer(Pointer<Void> db);
+
 @Native<Pointer<Uint8> Function()>(symbol: 'sqlite3_simple_jieba_blob')
 external Pointer<Uint8> _jiebaBlob();
 
