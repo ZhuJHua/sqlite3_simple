@@ -59,7 +59,7 @@ Future<File> writePinyinResource({
       'extern "C" bool sqlite3_simple_pinyin_registered() { return kPinyinRegistered; }',
     );
 
-  await out.writeAsString(buffer.toString());
+  await _writeGenerated(out, buffer.toString(), [pinyinTable]);
   return out;
 }
 
@@ -107,8 +107,31 @@ Future<File> writeJiebaArchive({
       '${bytes.length}UL;',
     );
 
-  await out.writeAsString(buffer.toString());
+  await _writeGenerated(out, buffer.toString(), [
+    for (final name in names) File.fromUri(dictDir.uri.resolve('$name.z')),
+  ]);
   return out;
+}
+
+/// Writes [content] to [out], then backdates it to the newest of [inputs].
+///
+/// The hook hands the generated file to `CLibrary`, which declares every
+/// source as a dependency. hooks_runner treats a dependency written after the
+/// build started as "modified during build" and refuses to cache the result,
+/// so without this the hook reruns on every build. The inputs are themselves
+/// declared dependencies, so a real change to them still reruns the hook.
+Future<void> _writeGenerated(
+  File out,
+  String content,
+  List<File> inputs,
+) async {
+  await out.writeAsString(content);
+  var newest = DateTime.fromMillisecondsSinceEpoch(0);
+  for (final input in inputs) {
+    final modified = await input.lastModified();
+    if (modified.isAfter(newest)) newest = modified;
+  }
+  await out.setLastModified(newest);
 }
 
 Uint8List _u32(int value) =>
